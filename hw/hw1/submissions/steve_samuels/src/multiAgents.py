@@ -262,8 +262,72 @@ class AlphaBetaAgent(MultiAgentSearchAgent):
         """
         Returns the minimax action using self.depth and self.evaluationFunction
         """
-        "*** YOUR CODE HERE ***"
-        util.raiseNotDefined()
+        numAgents = gameState.getNumAgents()
+
+        def alphaBeta(state, agentIndex, depth, alpha, beta):
+            # Depth counts completed Pacman turns, including every ghost response.
+            if state.isWin() or state.isLose() or depth >= self.depth:
+                return self.evaluationFunction(state)
+
+            legalActions = state.getLegalActions(agentIndex)
+            if not legalActions:
+                return self.evaluationFunction(state)
+
+            nextAgent = agentIndex + 1
+            nextDepth = depth
+            if nextAgent == numAgents:
+                # Keep each ghost as its own minimizing layer before advancing depth.
+                nextAgent = 0
+                nextDepth += 1
+
+            if agentIndex == 0:
+                value = float('-inf')
+                for action in legalActions:
+                    successor = state.generateSuccessor(agentIndex, action)
+                    value = max(
+                        value,
+                        alphaBeta(successor, nextAgent, nextDepth, alpha, beta)
+                    )
+                    alpha = max(alpha, value)
+                    # Strict comparison preserves states tied with the current bound.
+                    if value > beta:
+                        break
+                return value
+
+            value = float('inf')
+            for action in legalActions:
+                successor = state.generateSuccessor(agentIndex, action)
+                value = min(
+                    value,
+                    alphaBeta(successor, nextAgent, nextDepth, alpha, beta)
+                )
+                beta = min(beta, value)
+                # Strict comparison preserves states tied with the current bound.
+                if value < alpha:
+                    break
+            return value
+
+        legalActions = gameState.getLegalActions(0)
+        if not legalActions:
+            return None
+
+        bestAction = legalActions[0]
+        bestValue = float('-inf')
+        alpha = float('-inf')
+        beta = float('inf')
+        for action in legalActions:
+            successor = gameState.generateSuccessor(0, action)
+            # The root move starts at ghost 1; with no ghosts, it completes a ply.
+            nextAgent = 1 % numAgents
+            completedDepth = 1 if numAgents == 1 else 0
+            value = alphaBeta(
+                successor, nextAgent, completedDepth, alpha, beta
+            )
+            if value > bestValue:
+                bestValue = value
+                bestAction = action
+            alpha = max(alpha, bestValue)
+        return bestAction
 
 class ExpectimaxAgent(MultiAgentSearchAgent):
     """
