@@ -341,8 +341,55 @@ class ExpectimaxAgent(MultiAgentSearchAgent):
         All ghosts should be modeled as choosing uniformly at random from their
         legal moves.
         """
-        "*** YOUR CODE HERE ***"
-        util.raiseNotDefined()
+        numAgents = gameState.getNumAgents()
+
+        def expectimax(state, agentIndex, depth):
+            # Depth counts completed Pacman turns, including every ghost response.
+            if state.isWin() or state.isLose() or depth >= self.depth:
+                return self.evaluationFunction(state)
+
+            legalActions = state.getLegalActions(agentIndex)
+            if not legalActions:
+                return self.evaluationFunction(state)
+
+            nextAgent = agentIndex + 1
+            nextDepth = depth
+            if nextAgent == numAgents:
+                # Advance depth only after every ghost has taken its turn.
+                nextAgent = 0
+                nextDepth += 1
+
+            successorValues = [
+                expectimax(
+                    state.generateSuccessor(agentIndex, action),
+                    nextAgent,
+                    nextDepth
+                )
+                for action in legalActions
+            ]
+
+            if agentIndex == 0:
+                return max(successorValues)
+
+            # Each ghost action is equally likely under the given model.
+            return sum(successorValues) / len(successorValues)
+
+        legalActions = gameState.getLegalActions(0)
+        if not legalActions:
+            return None
+
+        bestAction = legalActions[0]
+        bestValue = float('-inf')
+        for action in legalActions:
+            successor = gameState.generateSuccessor(0, action)
+            # The root move starts at ghost 1; with no ghosts, it completes a ply.
+            nextAgent = 1 % numAgents
+            completedDepth = 1 if numAgents == 1 else 0
+            value = expectimax(successor, nextAgent, completedDepth)
+            if value > bestValue:
+                bestValue = value
+                bestAction = action
+        return bestAction
 
 def betterEvaluationFunction(currentGameState: GameState):
     """
