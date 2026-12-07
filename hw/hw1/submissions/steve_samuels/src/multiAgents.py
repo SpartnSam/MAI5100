@@ -393,13 +393,68 @@ class ExpectimaxAgent(MultiAgentSearchAgent):
 
 def betterEvaluationFunction(currentGameState: GameState):
     """
-    Your extreme ghost-hunting, pellet-nabbing, food-gobbling, unstoppable
-    evaluation function (question 5).
-
-    DESCRIPTION: <write something here so we know what you did>
+    Score states by game progress, nearby food, and ghost/capsule risk.
     """
-    "*** YOUR CODE HERE ***"
-    util.raiseNotDefined()
+    if currentGameState.isWin():
+        return float('inf')
+    if currentGameState.isLose():
+        return float('-inf')
+
+    pacmanPosition = currentGameState.getPacmanPosition()
+    walls = currentGameState.getWalls()
+    distances = _mazeDistances(pacmanPosition, walls)
+    foodPositions = currentGameState.getFood().asList()
+    capsules = currentGameState.getCapsules()
+    ghostStates = currentGameState.getGhostStates()
+
+    # The game score rewards collected food; penalizing leftovers favors clearing it.
+    score = currentGameState.getScore() - 4.0 * len(foodPositions)
+
+    if foodPositions:
+        nearestFoodDistance = min(
+            distances.get(position, manhattanDistance(pacmanPosition, position))
+            for position in foodPositions
+        )
+        score += 12.0 / (nearestFoodDistance + 1)
+
+    nearestActiveGhostDistance = float('inf')
+    for ghostState in ghostStates:
+        ghostPosition = ghostState.getPosition()
+        if ghostPosition is None:
+            continue
+
+        gridPosition = (int(round(ghostPosition[0])),
+                        int(round(ghostPosition[1])))
+        ghostDistance = distances.get(
+            gridPosition, manhattanDistance(pacmanPosition, ghostPosition)
+        )
+
+        if ghostState.scaredTimer > 0:
+            # Only encourage pursuit when Pacman can reach the ghost in time.
+            if ghostState.scaredTimer >= ghostDistance:
+                score += 40.0 / (ghostDistance + 1)
+        else:
+            nearestActiveGhostDistance = min(
+                nearestActiveGhostDistance, ghostDistance
+            )
+            # Sharp penalties discourage moves that leave Pacman in immediate danger.
+            if ghostDistance <= 1:
+                score -= 150.0
+            elif ghostDistance == 2:
+                score -= 50.0
+            elif ghostDistance <= 4:
+                score -= 12.0 / ghostDistance
+
+    if capsules:
+        nearestCapsuleDistance = min(
+            distances.get(position, manhattanDistance(pacmanPosition, position))
+            for position in capsules
+        )
+        # Capsules are most useful when an active ghost is close enough to threaten.
+        capsuleWeight = 20.0 if nearestActiveGhostDistance <= 6 else 5.0
+        score += capsuleWeight / (nearestCapsuleDistance + 1)
+
+    return score
 
 # Abbreviation
 better = betterEvaluationFunction
