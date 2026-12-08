@@ -33,15 +33,25 @@ Total: 0/48
 ### C2.1 Results table
 
 | Instance | Solver | Solved | Assignments | Checks | ms | Back-to-back |
-|---|---|---|---|---|---|---|
-| ug_tiny | plain backtracking | | | | | |
-| ug_tiny | MRV | | | | | |
-| ug_tiny | MRV + LCV | | | | | |
-| ug_tiny | MRV + forward checking | | | | | |
-| ug_tiny | MRV + MAC | | | | | |
-| ug_tiny | min-conflicts | | | | | |
-| ug_small | ... | | | | | |
-| ug_medium | ... | | | | | |
+|---|---|---|---:|---:|---:|---:|
+| ug_tiny | plain backtracking | Yes | 8 | 109 | 0.1 | 9 |
+| ug_tiny | MRV | Yes | 8 | 120 | 0.1 | 5 |
+| ug_tiny | MRV + LCV | Yes | 8 | 7032 | 0.6 | 5 |
+| ug_tiny | MRV + forward checking | Yes | 8 | 374 | 0.1 | 6 |
+| ug_tiny | MRV + MAC | Yes | 8 | 1929 | 0.6 | 6 |
+| ug_tiny | min-conflicts | Yes | 11 | 620 | 0.1 | 5 |
+| ug_small | plain backtracking | Gave up | 50001 | 12194741 | 1864.0 | - |
+| ug_small | MRV | Gave up | 50001 | 14431820 | 2305.3 | - |
+| ug_small | MRV + LCV | Gave up | 50001 | 361941525 | 31634.6 | - |
+| ug_small | MRV + forward checking | Yes | 64 | 5422 | 1.1 | 38 |
+| ug_small | MRV + MAC | Yes | 22 | 59049 | 14.4 | 38 |
+| ug_small | min-conflicts | Yes | 98 | 85160 | 11.3 | 36 |
+| ug_medium | plain backtracking | Gave up | 50001 | 15671282 | 2585.0 | - |
+| ug_medium | MRV | Gave up | 50001 | 27130363 | 4015.4 | - |
+| ug_medium | MRV + LCV | Yes | 551 | 4242253 | 384.2 | 53 |
+| ug_medium | MRV + forward checking | Yes | 203 | 17118 | 3.4 | 66 |
+| ug_medium | MRV + MAC | Yes | 33 | 225431 | 52.3 | 66 |
+| ug_medium | min-conflicts | Yes | 79 | 116980 | 14.3 | 62 |
 
 ### C2.2 Analysis
 
