@@ -10,7 +10,9 @@
 # wrote in csp.py. Fill in every section marked "*** YOUR CODE HERE ***".
 
 import json
+import math
 import os
+import random
 import time
 
 import csp as cspmod
@@ -84,7 +86,7 @@ def buildCSP(data):
     """Return a csp.CSP for this instance, with makeNodeConsistent() already applied."""
     courses = list(data.courses)
     domains = {
-        course: [(slot, room) for room in data.rooms for slot in data.slots]
+        course: [(slot, room) for slot in data.slots for room in data.rooms]
         for course in courses
     }
 
@@ -188,16 +190,65 @@ def printTimetable(data, timetable):
 
 def improveTimetable(data, timetable, steps=2000, seed=0):
     """
-    Optional: start from a feasible timetable and use local search (for
-    example hill climbing or simulated annealing) to reduce backToBack while
-    keeping hardViolations empty. Return the improved timetable. Describe
-    your method and results in written.md for bonus credit.
+    Use simulated annealing to reduce back-to-back exams without breaking
+    hard constraints. Return the best feasible timetable seen.
     """
-    return dict(timetable)
+    if hardViolations(data, timetable):
+        raise ValueError("improveTimetable requires a feasible timetable.")
+
+    problem = buildCSP(data)
+    rng = random.Random(seed)
+    current = dict(timetable)
+    currentCost = backToBack(data, current)
+    best = dict(current)
+    bestCost = currentCost
+    startTemperature = 8.0
+    endTemperature = 0.1
+
+    for step in range(steps):
+        course = rng.choice(problem.variables)
+        otherAssignments = dict(current)
+        del otherAssignments[course]
+
+        # Candidate values already satisfy unary constraints; check the rest here.
+        candidates = []
+        for value in problem.domains[course]:
+            if value == current[course]:
+                continue
+            if not problem.isConsistentWith(course, value, otherAssignments):
+                continue
+
+            candidate = dict(current)
+            candidate[course] = value
+            candidates.append((backToBack(data, candidate), value))
+
+        if not candidates:
+            continue
+
+        lowestCost = min(cost for cost, _ in candidates)
+        bestValues = [value for cost, value in candidates if cost == lowestCost]
+        candidateValue = rng.choice(bestValues)
+        delta = lowestCost - currentCost
+        progress = step / max(steps - 1, 1)
+        temperature = startTemperature * (
+            endTemperature / startTemperature
+        ) ** progress
+
+        if delta <= 0 or rng.random() < math.exp(-delta / temperature):
+            current[course] = candidateValue
+            currentCost = lowestCost
+            if currentCost < bestCost:
+                best = dict(current)
+                bestCost = currentCost
+
+    return best
 
 
-def collectExperimentResults(name="ug_small", maxAssigns=50000):
-    """Run each solver configuration and return its measurements for one instance."""
+def runExperiment(name="ug_small", maxAssigns=50000):
+    """
+    Compare solver configurations on one instance. Use the output in your write-up.
+    Backtracking gives up after maxAssigns assignments (reported as "gave up").
+    """
     data = loadInstance(name)
     configs = [
         ("plain backtracking", dict()),
@@ -206,58 +257,28 @@ def collectExperimentResults(name="ug_small", maxAssigns=50000):
         ("MRV + forward checking", dict(selectVariable=cspmod.mrv, inference=cspmod.forwardChecking)),
         ("MRV + MAC", dict(selectVariable=cspmod.mrv, inference=cspmod.mac)),
     ]
-
-    results = []
-    for label, kwargs in configs:
-        problem = buildCSP(data)
-        problem.maxAssigns = maxAssigns
-        start = time.perf_counter()
-        try:
-            solution = cspmod.backtrackingSearch(problem, **kwargs)
-            solved = solution is not None and not hardViolations(data, solution)
-        except cspmod.SearchLimitReached:
-            solution, solved = None, "gave up"
-        elapsed = (time.perf_counter() - start) * 1000
-        results.append({
-            "solver": label,
-            "solved": solved,
-            "assignments": problem.nassigns,
-            "checks": problem.nchecks,
-            "ms": elapsed,
-            "back_to_back": (
-                backToBack(data, solution) if solved is True else "-"
-            ),
-        })
-
-    problem = buildCSP(data)
-    start = time.perf_counter()
-    solution = cspmod.minConflicts(problem, maxSteps=20000, seed=0)
-    elapsed = (time.perf_counter() - start) * 1000
-    solved = solution is not None and not hardViolations(data, solution)
-    results.append({
-        "solver": "min-conflicts",
-        "solved": solved,
-        "assignments": problem.nassigns,
-        "checks": problem.nchecks,
-        "ms": elapsed,
-        "back_to_back": backToBack(data, solution) if solved else "-",
-    })
-    return data, results
-
-
-def runExperiment(name="ug_small", maxAssigns=50000):
-    """
-    Compare solver configurations on one instance. Use the output in your write-up.
-    Backtracking gives up after maxAssigns assignments (reported as "gave up").
-    """
-    data, results = collectExperimentResults(name, maxAssigns)
     print("Instance %s: %d courses, %d students, %d slots, %d rooms"
           % (data.name, len(data.courses), len(data.students), len(data.slots), len(data.rooms)))
     print("%-26s %8s %10s %12s %9s %6s" % ("Solver", "solved", "assigns", "checks", "ms", "b2b"))
-    for result in results:
-        print("%-26s %8s %10d %12d %9.1f %6s"
-              % (result["solver"], result["solved"], result["assignments"],
-                 result["checks"], result["ms"], result["back_to_back"]))
+    for label, kwargs in configs:
+        problem = buildCSP(data)
+        problem.maxAssigns = maxAssigns
+        t0 = time.perf_counter()
+        try:
+            sol = cspmod.backtrackingSearch(problem, **kwargs)
+            status = sol is not None and not hardViolations(data, sol)
+        except cspmod.SearchLimitReached:
+            sol, status = None, "gave up"
+        ms = (time.perf_counter() - t0) * 1000
+        print("%-26s %8s %10d %12d %9.1f %6s" % (label, status, problem.nassigns, problem.nchecks, ms,
+                                                  backToBack(data, sol) if status is True else "-"))
+    problem = buildCSP(data)
+    t0 = time.perf_counter()
+    sol = cspmod.minConflicts(problem, maxSteps=20000, seed=0)
+    ms = (time.perf_counter() - t0) * 1000
+    ok = sol is not None and not hardViolations(data, sol)
+    print("%-26s %8s %10d %12d %9.1f %6s" % ("min-conflicts", ok, problem.nassigns, problem.nchecks, ms,
+                                              backToBack(data, sol) if ok else "-"))
 
 
 if __name__ == "__main__":
